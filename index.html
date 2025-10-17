@@ -1,0 +1,936 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+   <meta charset="UTF-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+   <title>VOFFICE AI Content Planner</title>
+   <!-- Load Tailwind CSS for styling -->
+   <script src="https://cdn.tailwindcss.com"></script>
+   <!-- Use Inter font -->
+   <style>
+       @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+       body {
+           font-family: 'Inter', sans-serif;
+           background-color: #f3f4f6;
+       }
+       /* Custom colors for the theme */
+       .voffice-red {
+           background-color: #D62A2A;
+       }
+       .voffice-red-hover:hover {
+           background-color: #b72525;
+       }
+       /* Style for the logo's red 'O' */
+       .text-voffice-red {
+           color: #D62A2A;
+       }
+       /* Style for inactive feature toggles */
+       .feature-toggle {
+           transition: all 0.2s ease-in-out;
+           cursor: pointer;
+           border: 2px solid transparent;
+       }
+       /* Style for active feature toggles (red) */
+       .feature-toggle.active {
+           border: 2px solid #D62A2A; /* Highlight active state */
+           background-color: #D62A2A;
+           color: white;
+       }
+       .feature-toggle:not(.active) {
+           background-color: #f3f4f6;
+           color: #4b5563; /* Text color for inactive */
+       }
+       .feature-toggle:not(.active):hover {
+           background-color: #e5e7eb;
+       }
+       /* Custom styles for headline list */
+       .headline-item {
+           display: flex;
+           justify-content: space-between;
+           align-items: center;
+           padding: 8px 12px;
+           background-color: #ffffff;
+           border-radius: 8px;
+           margin-bottom: 8px;
+           box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+           border: 1px solid #e5e7eb;
+       }
+       .headline-copy-btn {
+           background-color: #4b5563;
+           color: white;
+           padding: 4px 8px;
+           border-radius: 4px;
+           font-size: 0.75rem;
+           transition: background-color 0.2s;
+           display: flex;
+           align-items: center;
+       }
+       .headline-copy-btn:hover {
+           background-color: #1f2937;
+       }
+       /* Style for the login input field based on the image */
+       #api-key-input {
+           background-color: #e5e7eb; /* Light gray background */
+           color: #6b7280; /* Gray text color for placeholder/inactive state */
+           font-weight: 500;
+       }
+   </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 sm:p-8">
+
+
+   <!-- 1. Login Container (Visible by default) -->
+   <div id="login-container" class="w-full max-w-sm bg-white p-8 sm:p-10 rounded-lg shadow-xl text-center">
+      
+       <header class="mb-8">
+           <h1 class="text-4xl font-extrabold tracking-widest text-gray-800">V<span class="text-voffice-red">O</span>FFICE</h1>
+           <p class="text-lg font-semibold text-gray-600 mt-2">AI-Powered Weekly Content Planner</p>
+       </header>
+
+
+       <form id="login-form" class="space-y-6">
+           <p class="text-gray-700 font-medium text-lg mb-4">Log in with Gemini API Key</p>
+          
+           <input type="password" id="api-key-input" placeholder="Enter API Key"
+               class="w-full p-4 border-none rounded-lg focus:ring-2 focus:ring-voffice-red transition duration-150 shadow-inner text-gray-800">
+
+
+           <button type="submit" id="login-btn"
+               class="w-full voffice-red text-white py-3 rounded-lg font-bold text-xl voffice-red-hover transition duration-200 shadow-lg">
+               Log in
+           </button>
+           <p id="login-error" class="text-red-500 font-medium text-sm mt-3 hidden"></p>
+       </form>
+   </div>
+
+
+   <!-- 2. Main App Container (Hidden initially) -->
+   <div id="app-container" class="w-full max-w-4xl bg-white shadow-xl rounded-lg overflow-hidden hidden">
+      
+       <!-- Header Section -->
+       <header class="text-center py-6 flex justify-between items-center px-8">
+           <h1 class="text-4xl font-extrabold tracking-widest text-gray-800">V<span class="text-voffice-red">O</span>FFICE</h1>
+          
+           <!-- Logout Button -->
+           <button id="logout-btn" type="button"
+               class="bg-gray-300 text-gray-700 py-2 px-4 rounded-lg font-semibold text-sm hover:bg-gray-400 transition duration-200 shadow-md">
+               Log out
+           </button>
+       </header>
+
+
+       <div class="voffice-red text-white text-center py-3 font-semibold text-lg sm:text-xl">
+           AI-Powered Weekly Content Planner
+       </div>
+
+
+       <!-- Main Form Area (Content Generation) -->
+       <div class="p-4 sm:p-8 space-y-8">
+           <form id="content-form" class="space-y-6">
+
+
+               <!-- 0. Business Name Input (NEW FIELD) -->
+               <div>
+                   <label for="business-name" class="block text-gray-700 font-medium mb-2">Name of Your Business</label>
+                   <input type="text" id="business-name" placeholder="e.g., VOFFICE Philippines"
+                       class="w-full p-3 border border-gray-300 rounded-lg focus:ring-voffice-red focus:border-voffice-red transition duration-150 shadow-sm">
+               </div>
+              
+               <!-- 1. Topic Input -->
+               <div>
+                   <label for="topic" class="block text-gray-700 font-medium mb-2">Topic</label>
+                   <textarea id="topic" rows="2" placeholder="e.g., The benefits of remote work for small businesses"
+                       class="w-full p-3 border border-gray-300 rounded-lg focus:ring-voffice-red focus:border-voffice-red transition duration-150 shadow-sm"></textarea>
+               </div>
+
+
+               <!-- 2. Primary CTA Input -->
+               <div>
+                   <label for="cta" class="block text-gray-700 font-medium mb-2">Primary Call to Action (CTA)</label>
+                   <textarea id="cta" rows="2" placeholder="e.g., Download our free guide today and start hiring!"
+                       class="w-full p-3 border border-gray-300 rounded-lg focus:ring-voffice-red focus:border-voffice-red transition duration-150 shadow-sm"></textarea>
+               </div>
+
+
+               <!-- 3. Tone of Voice Selection -->
+               <div>
+                   <h3 class="text-gray-700 font-medium mb-3">Choose your tone of voice</h3>
+                   <div id="tone-group" class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                       <!-- Default active is 'Sales' -->
+                       <button type="button" data-value="Sales" class="tone-btn voffice-red text-white py-2 rounded-lg font-semibold voffice-red-hover shadow-md transition duration-200">Sales</button>
+                       <button type="button" data-value="Friendly" class="tone-btn bg-gray-200 text-gray-800 py-2 rounded-lg font-semibold hover:bg-gray-300 transition duration-200">Friendly</button>
+                       <button type="button" data-value="Professional" class="tone-btn bg-gray-200 text-gray-800 py-2 rounded-lg font-semibold hover:bg-gray-300 transition duration-200">Professional</button>
+                       <button type="button" data-value="Business Perspective" class="tone-btn bg-gray-200 text-gray-800 py-2 rounded-lg font-semibold hover:bg-gray-300 transition duration-200">Business Perspective</button>
+                   </div>
+               </div>
+
+
+               <!-- 4. Content Output Level Selection -->
+               <div>
+                   <h3 class="text-gray-700 font-medium mb-3">Choose content output level</h3>
+                   <div id="level-group" class="grid grid-cols-3 gap-3">
+                       <button type="button" data-value="Short (20-50 words)" class="level-btn bg-gray-200 text-gray-800 py-2 rounded-lg font-semibold hover:bg-gray-300 transition duration-200">Short</button>
+                       <!-- Default active is 'Medium' -->
+                       <button type="button" data-value="Medium (50-70 words)" class="level-btn voffice-red text-white py-2 rounded-lg font-semibold voffice-red-hover shadow-md transition duration-200">Medium</button>
+                       <button type="button" data-value="Long (70-100 words)" class="level-btn bg-gray-200 text-gray-800 py-2 rounded-lg font-semibold hover:bg-gray-300 transition duration-200">Long</button>
+                   </div>
+               </div>
+
+
+               <!-- 5. Content Output Language Selection -->
+               <div>
+                   <h3 class="text-gray-700 font-medium mb-3">Choose content output language</h3>
+                   <div id="language-group" class="grid grid-cols-3 gap-3">
+                       <!-- Default active is 'English' -->
+                       <button type="button" data-value="English" class="lang-btn voffice-red text-white py-2 rounded-lg font-semibold voffice-red-hover shadow-md transition duration-200">English</button>
+                       <button type="button" data-value="Filipino" class="lang-btn bg-gray-200 text-gray-800 py-2 rounded-lg font-semibold hover:bg-gray-300 transition duration-200">Filipino</button>
+                       <button type="button" data-value="Cebuano" class="lang-btn bg-gray-200 text-gray-800 py-2 rounded-lg font-semibold hover:bg-gray-300 transition duration-200">Cebuano</button>
+                   </div>
+               </div>
+
+
+               <!-- Generate Button & Feature Toggles -->
+               <div class="grid grid-cols-3 gap-3 pt-6 items-center">
+                   <button id="generate-btn" type="submit" class="col-span-2 w-full voffice-red text-white py-3 rounded-lg font-bold text-xl voffice-red-hover transition duration-200 shadow-xl">
+                       Generate Content
+                   </button>
+
+
+                   <!-- Feature Toggles (All active by default) -->
+                   <div id="feature-toggles" class="flex space-x-3 justify-end col-span-1">
+                       <!-- Emoji Toggle -->
+                       <button type="button" id="emoji-toggle" data-feature="emoji" class="feature-toggle active text-2xl p-3 rounded-full shadow-md">
+                           &#128522; <!-- Smiling Face Emoji -->
+                       </button>
+                       <!-- Hashtag Toggle -->
+                       <button type="button" id="hashtag-toggle" data-feature="hashtag" class="feature-toggle active text-2xl p-3 rounded-full shadow-md">
+                           #
+                       </button>
+                       <!-- Phone/CTA Toggle -->
+                       <button type="button" id="phone-toggle" data-feature="phone" class="feature-toggle active text-2xl p-3 rounded-full shadow-md">
+                           📞 <!-- Phone Emoji -->
+                       </button>
+                   </div>
+               </div>
+
+
+           </form>
+
+
+           <!-- Status and Output Area -->
+           <div id="output-area" class="mt-8 pt-4 border-t border-gray-200 space-y-8">
+              
+               <!-- Generated Content Section -->
+               <div id="content-section">
+                   <div class="flex justify-between items-center mb-4">
+                       <h2 class="text-2xl font-bold text-gray-800">Generated Content</h2>
+                   </div>
+                  
+                   <!-- CONTROL BUTTONS -->
+                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+                       <!-- Copy Button -->
+                       <button id="copy-content-btn" class="bg-gray-700 text-white text-sm py-2 px-4 rounded-lg font-semibold hover:bg-gray-800 transition duration-200 shadow-md flex items-center justify-center">
+                           <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v6"></path></svg>
+                           Copy Content
+                       </button>
+                       <!-- Regenerate Button -->
+                       <button type="button" id="regenerate-btn" class="bg-red-500 text-white text-sm py-2 px-4 rounded-lg font-semibold hover:bg-red-600 transition duration-200 shadow-md flex items-center justify-center">
+                           <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                           Regenerate Content
+                       </button>
+                       <!-- Generate Headline Button -->
+                       <button type="button" id="generate-headline-btn" class="bg-gray-500 text-white text-sm py-2 px-4 rounded-lg font-semibold hover:bg-gray-600 transition duration-200 shadow-md flex items-center justify-center">
+                           <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                           Generate Headlines
+                       </button>
+                   </div>
+
+
+                   <!-- Loading Message for Content -->
+                   <div id="loading-message-content" class="hidden text-center text-voffice-red font-medium py-8">
+                       <div class="animate-spin inline-block w-8 h-8 border-4 border-voffice-red border-t-transparent rounded-full mr-2"></div>
+                       Generating expert content...
+                   </div>
+                  
+                   <!-- Content Output -->
+                   <div id="content-output" class="min-h-40 bg-gray-100 p-4 rounded-lg text-gray-700 whitespace-pre-wrap shadow-inner">
+                       &nbsp;
+                   </div>
+                   <div id="citation-output" class="mt-4 text-sm text-gray-500"></div>
+               </div>
+
+
+               <!-- Generated Headlines Section -->
+               <div id="headline-section" class="pt-4 border-t border-gray-200">
+                   <h2 class="text-2xl font-bold text-gray-800 mb-4">Generated Headlines</h2>
+                  
+                   <!-- Loading Message for Headlines -->
+                   <div id="loading-message-headline" class="hidden text-center text-voffice-red font-medium py-8">
+                       <div class="animate-spin inline-block w-8 h-8 border-4 border-voffice-red border-t-transparent rounded-full mr-2"></div>
+                       Generating...
+                   </div>
+                  
+                   <!-- Headline Output -->
+                   <div id="headline-output" class="space-y-2">
+                       <!-- Headlines will be inserted here -->
+                   </div>
+               </div>
+           </div>
+          
+       </div>
+   </div>
+  
+   <script>
+       // --- Main Application Logic ---
+
+
+       // GEMINI API Constants
+       // Use an empty string, the Canvas environment will inject the key later if available.
+       const ENVIRONMENT_API_KEY = "";
+       const MODEL_NAME = "gemini-2.5-flash-preview-09-2025";
+      
+       // UI Elements
+       const loginContainer = document.getElementById('login-container');
+       const loginForm = document.getElementById('login-form');
+       const apiKeyInput = document.getElementById('api-key-input');
+       const loginError = document.getElementById('login-error');
+       const appContainer = document.getElementById('app-container');
+       const logoutButton = document.getElementById('logout-btn');
+
+
+       const form = document.getElementById('content-form');
+       const businessNameInput = document.getElementById('business-name'); // NEW UI ELEMENT
+       const topicInput = document.getElementById('topic');
+       const ctaInput = document.getElementById('cta');
+      
+       const generateButton = document.getElementById('generate-btn');
+       const regenerateButton = document.getElementById('regenerate-btn');
+       const generateHeadlineButton = document.getElementById('generate-headline-btn');
+       const copyContentButton = document.getElementById('copy-content-btn');
+      
+       const loadingMessageContent = document.getElementById('loading-message-content');
+       const loadingMessageHeadline = document.getElementById('loading-message-headline');
+      
+       const contentOutput = document.getElementById('content-output');
+       const citationOutput = document.getElementById('citation-output');
+       const headlineOutput = document.getElementById('headline-output');
+       const featureTogglesDiv = document.getElementById('feature-toggles');
+
+
+       // State for primary selections (defaults match the initial UI highlight)
+       let selectedTone = 'Sales';
+       let selectedLevel = 'Medium (50-70 words)';
+       let selectedLanguage = 'English';
+
+
+       // State for feature toggles (default is ON/true)
+       let includeEmoji = true;
+       let includeHashtag = true;
+       let includePhoneCTA = true;
+
+
+       // Key for local storage to ensure persistent login across sessions
+       const API_KEY_STORAGE_KEY = 'voffice_gemini_api_key';
+
+
+
+
+       // --- Authentication and UI State Management ---
+
+
+       function getApiKey() {
+           // Priority 1: User-entered key from LOCAL storage (persistent)
+           const userKey = localStorage.getItem(API_KEY_STORAGE_KEY);
+           if (userKey) return userKey;
+
+
+           // Priority 2: Key provided by the Canvas environment
+           return ENVIRONMENT_API_KEY;
+       }
+
+
+       function checkAuthentication() {
+           const apiKey = getApiKey();
+          
+           // If an API key is present in localStorage (and it's not the default empty environment key)
+           if (apiKey && apiKey !== ENVIRONMENT_API_KEY) {
+               showApp();
+           } else {
+               showLogin();
+           }
+       }
+
+
+       function showApp() {
+           loginContainer.classList.add('hidden');
+           appContainer.classList.remove('hidden');
+       }
+
+
+       function showLogin() {
+           // Clear the API input field just in case
+           apiKeyInput.value = '';
+           loginError.classList.add('hidden');
+          
+           appContainer.classList.add('hidden');
+           loginContainer.classList.remove('hidden');
+       }
+
+
+       function handleLogin(e) {
+           e.preventDefault();
+           const apiKey = apiKeyInput.value.trim();
+
+
+           if (apiKey.length > 10) { // Simple check for a likely key length
+               // Store key in local storage for persistence
+               localStorage.setItem(API_KEY_STORAGE_KEY, apiKey);
+               loginError.classList.add('hidden');
+               showApp();
+           } else {
+               loginError.textContent = "Please enter a valid API Key.";
+               loginError.classList.remove('hidden');
+           }
+       }
+      
+       // Logout Handler: Removes key from localStorage
+       function handleLogout() {
+           localStorage.removeItem(API_KEY_KEY);
+           showLogin();
+       }
+
+
+
+
+       // --- Utility Functions ---
+
+
+       /**
+        * Toggles the active/inactive state of a button group. (Used for Tone, Level, Language)
+        */
+       function toggleButtonSelection(groupId, className, value, setter) {
+           const group = document.getElementById(groupId);
+           const buttons = group.querySelectorAll(`.${className}`);
+
+
+           buttons.forEach(btn => {
+               if (btn.getAttribute('data-value') === value) {
+                   // Activate button (Red background)
+                   btn.classList.add('voffice-red', 'text-white', 'shadow-md', 'voffice-red-hover');
+                   btn.classList.remove('bg-gray-200', 'text-gray-800', 'hover:bg-gray-300');
+               } else {
+                   // Deactivate button (Gray background)
+                   btn.classList.add('bg-gray-200', 'text-gray-800', 'hover:bg-gray-300');
+                   btn.classList.remove('voffice-red', 'text-white', 'shadow-md', 'voffice-red-hover');
+               }
+           });
+           setter(value);
+       }
+
+
+       /**
+        * Toggles the ON/OFF state of a feature button. (Used for Emoji, #, 📞)
+        */
+       function toggleFeatureButton(btn, setter) {
+           const isActive = btn.classList.toggle('active'); // Toggle the 'active' class
+          
+           // Apply styles based on the new state
+           if (isActive) {
+               // State ON
+               setter(true);
+           } else {
+               // State OFF
+               setter(false);
+           }
+       }
+
+
+       // Exponential backoff for API calls
+       async function fetchWithRetry(url, options, maxRetries = 5) {
+           for (let i = 0; i < maxRetries; i++) {
+               try {
+                   const response = await fetch(url, options);
+                   if (!response.ok) {
+                       const errorBody = await response.text();
+                       console.error(`Attempt ${i + 1} failed with status: ${response.status}`, errorBody);
+                       // Throw specific error for status codes that are not retriable (e.g., 400s)
+                       if (response.status >= 400 && response.status < 500) {
+                           throw new Error(`Client error! status: ${response.status}. ${errorBody}`);
+                       }
+                       throw new Error(`HTTP error! status: ${response.status}`);
+                   }
+                   return response;
+               } catch (error) {
+                   if (i === maxRetries - 1) throw error;
+                   // Exponential delay with jitter
+                   const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                   await new Promise(resolve => setTimeout(resolve, delay));
+               }
+           }
+       }
+      
+       /**
+        * Copies text to the clipboard and shows a temporary success message.
+        */
+       function copyToClipboard(text, buttonElement) {
+           try {
+               // Use modern API if available
+               if (navigator.clipboard) {
+                   navigator.clipboard.writeText(text).then(() => {
+                       showCopySuccess(buttonElement);
+                   }).catch(err => {
+                       // Fallback to execCommand if modern API fails
+                       fallbackCopy(text, buttonElement);
+                   });
+               } else {
+                   // Use execCommand fallback if navigator.clipboard is not available
+                   fallbackCopy(text, buttonElement);
+               }
+           } catch (err) {
+               console.error('Copy to clipboard failed:', err);
+           }
+       }
+
+
+       function fallbackCopy(text, buttonElement) {
+           const textarea = document.createElement('textarea');
+           textarea.value = text;
+           document.body.appendChild(textarea);
+           textarea.select();
+           document.execCommand('copy');
+           document.body.removeChild(textarea);
+           showCopySuccess(buttonElement);
+       }
+
+
+       function showCopySuccess(buttonElement) {
+           const originalText = buttonElement.innerHTML;
+           const checkmark = `<svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>`;
+           buttonElement.innerHTML = `${checkmark} Copied!`;
+          
+           setTimeout(() => {
+               buttonElement.innerHTML = originalText;
+           }, 1500);
+       }
+
+
+
+
+       // --- Core Gemini API Logic ---
+
+
+       function getFeatureInstructions() {
+           let featureInstructions = [];
+          
+           if (includeEmoji) {
+               featureInstructions.push('- Include 1 or 2 relevant emojis (like 😀) to make the content engaging and appropriate for the tone.');
+           } else {
+               featureInstructions.push('- DO NOT include any emojis.');
+           }
+
+
+           // CTA Instruction (This should be the final part of the main text block, before hashtags)
+           if (includePhoneCTA) {
+               // UPDATED INSTRUCTION to explicitly place the CTA before hashtags
+               featureInstructions.push('- The final sentence of the main content paragraph MUST be the prominent call to action, explicitly including the phone emoji 📞 to emphasize contact.');
+           } else {
+               // UPDATED INSTRUCTION to explicitly place the CTA before hashtags
+               featureInstructions.push('- Integrate the Primary Call to Action (CTA) naturally as the final sentence of the main content paragraph, but DO NOT use the phone emoji 📞.');
+           }
+          
+           // Hashtag Instruction (This must be a separate block placed AFTER the content and CTA)
+           if (includeHashtag) {
+               // UPDATED INSTRUCTION to place hashtags AFTER the content and CTA sentence
+               featureInstructions.push('- Append a SEPARATE block of a minimum of 7 to 10 trending and relevant hashtags (like #digitalmarketing) immediately after the final content and CTA sentence. DO NOT put a backslash before the # symbol.');
+           } else {
+               featureInstructions.push('- DO NOT include any hashtags.');
+           }
+
+
+           return featureInstructions.join('\n');
+       }
+
+
+       function disableButtons(isLoading) {
+           generateButton.disabled = isLoading;
+           regenerateButton.disabled = isLoading;
+           generateHeadlineButton.disabled = isLoading;
+
+
+           generateButton.textContent = isLoading ? 'Generating...' : 'Generate Content';
+           // Only update regenerate/headline button text if it's currently showing its default text
+           regenerateButton.textContent = isLoading ? 'Generating...' : 'Regenerate Content';
+           if (!isLoading) {
+                   generateHeadlineButton.textContent = 'Generate Headlines';
+           }
+       }
+
+
+
+
+       async function generateContent(isRegenerate = false) {
+           const businessName = businessNameInput.value.trim(); // GET NEW INPUT
+           const topic = topicInput.value.trim();
+           const cta = ctaInput.value.trim();
+           const apiKey = getApiKey();
+           const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${apiKey}`;
+
+
+           // NEW VALIDATION
+           if (!businessName) {
+               contentOutput.textContent = "Please enter the Name of Your Business.";
+               return;
+           }
+
+
+           if (!topic) {
+               contentOutput.textContent = "Please enter a Topic.";
+               return;
+           }
+           if (!apiKey || apiKey === ENVIRONMENT_API_KEY) {
+               contentOutput.textContent = "Please log in with your API Key to generate content.";
+               showLogin();
+               return;
+           }
+
+
+           // Show loading state
+           disableButtons(true);
+           loadingMessageContent.classList.remove('hidden');
+           contentOutput.textContent = '';
+           citationOutput.innerHTML = '';
+           contentOutput.innerHTML = '&nbsp;';
+
+
+           const featureInstructions = getFeatureInstructions();
+
+
+           // Extract exact word count target from selectedLevel string
+           let wordCountInstruction;
+           if (selectedLevel.includes("Short")) {
+               wordCountInstruction = "20-50 words";
+           } else if (selectedLevel.includes("Medium")) {
+               wordCountInstruction = "50-70 words";
+           } else if (selectedLevel.includes("Long")) {
+               wordCountInstruction = "70-100 words";
+           } else {
+               wordCountInstruction = "around 60 words";
+           }
+
+
+           // 2. Define the AI Persona and Rules
+           const systemPrompt = `You are a world-class AI Content Writer for marketing teams. Your task is to generate compelling, ready-to-use content based on the user's settings.
+- Use the selected tone of voice: ${selectedTone}.
+- Ensure the content is primarily in the requested language: ${selectedLanguage}.
+- STRICTLY match the requested content length: The output length must be within ${wordCountInstruction}. Do not exceed the maximum word count.
+${featureInstructions}
+- Output ONLY the generated content, do not include any extra commentary, headings, or labels.`;
+
+
+           // 3. Define the specific task - UPDATED to include Business Name
+           const userQuery = `Business Name (Context): "${businessName}"
+Topic: "${topic}"
+Primary Call to Action: "${cta}"`;
+
+
+           const payload = {
+               contents: [{ parts: [{ text: userQuery }] }],
+               // Google Search Grounding Tool is enabled for real-time information.
+               tools: [{ "google_search": {} }],
+               systemInstruction: {
+                   parts: [{ text: systemPrompt }]
+               },
+           };
+
+
+           try {
+               const response = await fetchWithRetry(apiUrl, {
+                   method: 'POST',
+                   headers: { 'Content-Type': 'application/json' },
+                   body: JSON.stringify(payload)
+               });
+              
+               const result = await response.json();
+               const candidate = result.candidates?.[0];
+
+
+               if (candidate && candidate.content?.parts?.[0]?.text) {
+                   let text = candidate.content.parts[0].text;
+                  
+                   // NEW: Replace escaped hashtags (e.g., \#) with normal hashtags (#)
+                   text = text.replace(/\\#/g, '#');
+
+
+                   contentOutput.textContent = text;
+                  
+                   // Extract and display grounding sources
+                   let sources = [];
+                   const groundingMetadata = candidate.groundingMetadata;
+                   if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                       sources = groundingMetadata.groundingAttributions
+                           .map(attribution => ({
+                               uri: attribution.web?.uri,
+                               title: attribution.web?.title,
+                           }))
+                           .filter(source => source.uri && source.title);
+                   }
+
+
+                   if (sources.length > 0) {
+                       const uniqueSources = Array.from(new Set(sources.map(s => s.uri)))
+                           .map(uri => sources.find(s => s.uri === uri));
+
+
+                       citationOutput.innerHTML = '<strong class="text-gray-700">Sources:</strong> ' +
+                           uniqueSources.map((source) =>
+                               `<a href="${source.uri}" target="_blank" class="text-blue-600 hover:text-blue-800 hover:underline">${source.title || source.uri}</a>`
+                           ).join(' | ');
+                   } else {
+                       citationOutput.textContent = '';
+                   }
+
+
+               } else {
+                   contentOutput.textContent = 'Error: Could not generate content. Please check the console for details.';
+               }
+
+
+           } catch (error) {
+               console.error("API Call Failed:", error);
+               contentOutput.textContent = `Content generation failed. Check your internet connection or try again. Error: ${error.message}`;
+           } finally {
+               // Restore button state
+               disableButtons(false);
+               loadingMessageContent.classList.add('hidden');
+           }
+       }
+
+
+       async function generateHeadlines() {
+           const businessName = businessNameInput.value.trim(); // GET NEW INPUT
+           const topic = topicInput.value.trim();
+           const language = selectedLanguage;
+           const apiKey = getApiKey();
+           const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${apiKey}`;
+
+
+           // NEW VALIDATION
+           if (!businessName) {
+               headlineOutput.innerHTML = '<p class="text-voffice-red font-medium">Please enter the Name of Your Business.</p>';
+               return;
+           }
+
+
+           if (!topic) {
+               headlineOutput.innerHTML = '<p class="text-voffice-red font-medium">Please enter a Topic.</p>';
+               return;
+           }
+           if (!apiKey || apiKey === ENVIRONMENT_API_KEY) {
+               headlineOutput.innerHTML = '<p class="text-voffice-red font-medium">Please log in with your API Key to generate content.</p>';
+               showLogin();
+               return;
+           }
+
+
+
+
+           // Show loading state
+           disableButtons(true);
+           generateHeadlineButton.textContent = 'Generating...';
+           loadingMessageHeadline.classList.remove('hidden');
+           headlineOutput.innerHTML = '';
+          
+           // 1. Define the AI Persona and Rules for Headlines
+           const systemPrompt = `You are an expert copywriter. Your task is to generate exactly 10 different, highly compelling, unique, and attention-grabbing headlines or titles for a piece of content based on the provided topic.
+- Ensure all headlines are in the requested language: ${language}.
+- The output MUST be a JSON array of strings containing ONLY the 10 headlines. DO NOT include any other text or commentary.`;
+
+
+           // 2. Define the specific task - UPDATED to include Business Name
+           const userQuery = `Business Name (Context): "${businessName}".
+Topic: "${topic}".
+Generate 10 compelling headlines.`;
+
+
+           const payload = {
+               contents: [{ parts: [{ text: userQuery }] }],
+               systemInstruction: {
+                   parts: [{ text: systemPrompt }]
+               },
+               generationConfig: {
+                   responseMimeType: "application/json",
+                   responseSchema: {
+                       type: "ARRAY",
+                       items: { "type": "STRING" }
+                   }
+               }
+           };
+
+
+           try {
+               const response = await fetchWithRetry(apiUrl, {
+                   method: 'POST',
+                   headers: { 'Content-Type': 'application/json' },
+                   body: JSON.stringify(payload)
+               });
+              
+               const result = await response.json();
+               const candidate = result.candidates?.[0];
+
+
+               if (candidate && candidate.content?.parts?.[0]?.text) {
+                   const jsonString = candidate.content.parts[0].text;
+                   const headlines = JSON.parse(jsonString);
+
+
+                   headlineOutput.innerHTML = headlines.map((headline, index) => `
+                       <div class="headline-item">
+                           <!-- Removed the index number based on user request. Only the headline remains. -->
+                           <span class="text-gray-800 font-medium">${headline}</span>
+                           <button type="button" class="headline-copy-btn"
+                               data-headline="${headline.replace(/"/g, '&quot;')}" onclick="copyHeadline(this)">
+                               <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v6"></path></svg>
+                               Copy
+                           </button>
+                       </div>
+                   `).join('');
+
+
+               } else {
+                   headlineOutput.innerHTML = '<p class="text-voffice-red font-medium">Error: Could not generate headlines. Please check the console for details.</p>';
+               }
+
+
+           } catch (error) {
+               console.error("Headline API Call Failed:", error);
+               headlineOutput.innerHTML = `<p class="text-voffice-red font-medium">Headline generation failed. Error: ${error.message}</p>`;
+           } finally {
+               // Restore button state
+               disableButtons(false);
+               generateHeadlineButton.textContent = 'Generate Headlines';
+               loadingMessageHeadline.classList.add('hidden');
+           }
+       }
+      
+       // Global function for copying individual headlines
+       window.copyHeadline = function(buttonElement) {
+           const headlineText = buttonElement.getAttribute('data-headline');
+           copyToClipboard(headlineText, buttonElement);
+       }
+
+
+       // --- Event Listeners and Initialization ---
+
+
+       window.onload = function() {
+          
+           // Initial Authentication Check
+           checkAuthentication();
+
+
+           // Login Form Listener
+           loginForm.addEventListener('submit', handleLogin);
+          
+           // Logout Button Listener
+           logoutButton.addEventListener('click', handleLogout);
+
+
+           // Tone, Level, and Language Buttons
+           document.getElementById('tone-group').addEventListener('click', (e) => {
+               const btn = e.target.closest('.tone-btn');
+               if (btn) {
+                   const value = btn.getAttribute('data-value');
+                   toggleButtonSelection('tone-group', 'tone-btn', value, (v) => selectedTone = v);
+               }
+           });
+
+
+           document.getElementById('level-group').addEventListener('click', (e) => {
+               const btn = e.target.closest('.level-btn');
+               if (btn) {
+                   const value = btn.getAttribute('data-value');
+                   toggleButtonSelection('level-group', 'level-btn', value, (v) => selectedLevel = v);
+               }
+           });
+
+
+           document.getElementById('language-group').addEventListener('click', (e) => {
+               const btn = e.target.closest('.lang-btn');
+               if (btn) {
+                   const value = btn.getAttribute('data-value');
+                   toggleButtonSelection('language-group', 'lang-btn', value, (v) => selectedLanguage = v);
+               }
+           });
+
+
+           // Feature Toggles
+           featureTogglesDiv.addEventListener('click', (e) => {
+               const btn = e.target.closest('.feature-toggle');
+               if (!btn) return;
+
+
+               const feature = btn.getAttribute('data-feature');
+              
+               switch(feature) {
+                   case 'emoji':
+                       toggleFeatureButton(btn, (v) => includeEmoji = v);
+                       break;
+                   case 'hashtag':
+                       toggleFeatureButton(btn, (v) => includeHashtag = v);
+                       break;
+                   case 'phone':
+                       toggleFeatureButton(btn, (v) => includePhoneCTA = v);
+                       break;
+               }
+           });
+
+
+           // Main Form Submission (Generate Content)
+           form.addEventListener('submit', (e) => {
+               e.preventDefault();
+               generateContent(false);
+           });
+
+
+           // Regenerate Button
+           regenerateButton.addEventListener('click', () => {
+               generateContent(true);
+           });
+
+
+           // Generate Headline Button
+           generateHeadlineButton.addEventListener('click', () => {
+               generateHeadlines();
+           });
+
+
+           // Copy Content Button
+           copyContentButton.addEventListener('click', () => {
+               const content = contentOutput.textContent.trim();
+               if (content && content !== contentOutput.getAttribute('data-initial-text')) {
+                   copyToClipboard(content, copyContentButton);
+               }
+           });
+
+
+
+
+           // Initialize button states
+           contentOutput.setAttribute('data-initial-text', contentOutput.textContent.trim());
+
+
+           // Primary selections initialization
+           toggleButtonSelection('tone-group', 'tone-btn', selectedTone, () => {});
+           toggleButtonSelection('level-group', 'level-btn', selectedLevel, () => {});
+           toggleButtonSelection('language-group', 'lang-btn', selectedLanguage, () => {});
+
+
+           // Feature toggles initialization
+           // The active class is set in HTML for defaults, ensure state matches.
+           includeEmoji = document.getElementById('emoji-toggle').classList.contains('active');
+           includeHashtag = document.getElementById('hashtag-toggle').classList.contains('active');
+           includePhoneCTA = document.getElementById('phone-toggle').classList.contains('active');
+       };
+   </script>
+</body>
+</html>
